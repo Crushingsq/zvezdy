@@ -212,7 +212,9 @@ const NASTROYKI = {
       }).catch(() => {});
     } catch (e) {}
   }
-  soobshit("Открыла страницу");
+  // О простом открытии не сообщаем: страницу сами открывают программы-проверяльщики.
+  // Первое уведомление уходит, когда человек в первый раз нажал на экран.
+  addEventListener("pointerdown", () => soobshit("Открыла страницу и нажала на экран"), { once: true, capture: true });
   function drozh(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
   const plavno = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const smes = (a, b, t) => Math.round(a + (b - a) * t);
