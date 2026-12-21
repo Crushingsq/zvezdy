@@ -181,13 +181,34 @@ const NASTROYKI = {
     el.classList.add("smena");
     setTimeout(() => { el.textContent = tekst; if (posle) posle(); el.classList.remove("smena"); }, 300);
   }
+  /* Кто открыл: метка браузера, устройство и номер визита — чтобы отличать её от себя и от роботов. */
+  function ktoEto() {
+    const u = navigator.userAgent || "";
+    const ustroystvo = /iPhone|iPad|iPod/.test(u) ? "iPhone" : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows"
+      : /Mac OS/.test(u) ? "Mac" : /Linux/.test(u) ? "Linux" : "неизвестное устройство";
+    const brauzer = (navigator.webdriver || /Headless|bot|crawl|spider|lighthouse/i.test(u)) ? "РОБОТ"
+      : /Electron|Claude/i.test(u) ? "окно приложения Claude" : /Telegram/i.test(u) ? "Телеграм" : /YaBrowser/.test(u) ? "Яндекс Браузер"
+      : /Edg\//.test(u) ? "Edge" : /Firefox\//.test(u) ? "Firefox" : /Chrome\//.test(u) ? "Chrome" : /Safari\//.test(u) ? "Safari" : "браузер";
+    let metka = "?", vizit = "?";
+    try {
+      metka = localStorage.getItem("metka");
+      if (!metka) {
+        metka = "ABCEHKMOPTX"[(Math.random() * 11) | 0] + ((10 + Math.random() * 90) | 0);
+        localStorage.setItem("metka", metka);
+      }
+      vizit = (parseInt(localStorage.getItem("vizity") || "0", 10) || 0) + 1;
+      localStorage.setItem("vizity", String(vizit));
+    } catch (e) {}
+    return "[" + metka + " · " + ustroystvo + ", " + brauzer + " · визит " + vizit + "]";
+  }
+  const KTO = ktoEto();
   function soobshit(tekst) {
     const klyuch = NASTROYKI.BOT_KLYUCH, komu = NASTROYKI.BOT_KOMU;
     if (!klyuch || !komu || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname)) return;
     try {
       fetch("https://api.telegram.org/bot" + klyuch + "/sendMessage", {
         method: "POST", mode: "no-cors", keepalive: true,
-        body: new URLSearchParams({ chat_id: komu, text: tekst })
+        body: new URLSearchParams({ chat_id: komu, text: tekst + "\n" + KTO })
       }).catch(() => {});
     } catch (e) {}
   }
