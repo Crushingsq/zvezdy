@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05071a">
+<title>Для тебя</title>
+<script>
+/* ================= НАСТРОЙКИ — меняй только здесь ================= */
+const NASTROYKI = {
+  // Уведомления о её нажатиях приходят тебе в Телеграм от отдельного бота.
+  // BOT_KLYUCH — ключ этого бота от @BotFather, BOT_KOMU — твой номер в Телеграме.
+  // Пока хоть одно поле пустое — уведомления выключены.
+  // С этого компьютера (localhost) страница ничего не шлёт, чтобы проверки не мешали.
+  BOT_KLYUCH: "9020335910:AAE3-oj68s681z7YhpHCUFtc_g5CAgZNRXg",
+  BOT_KOMU: "719316650",
+  // Её имя. Пусто — будет просто «Это тебе».
+  IMYA: "",
+  // Надпись сверху, пока она зажигает звёзды.
+  VSTUPLENIE: "Хочу тебе кое-что сказать",
+  // Подсказка в самом начале.
+  PODSKAZKA: "Нажми на мигающую звезду ✦",
+  // Фразы — по одной на звезду. Звёзд десять, фраз тоже должно быть десять.
+  FRAZY: [
+    "Я долбаёб.",
+    "Я был неправ.",
+    "Прости, что веду себя как ребёнок.",
+    "Ты ни в чём не виновата.",
+    "Это я полный кретин.",
+    "Мне правда стыдно.",
+    "Я постараюсь так больше не делать.",
+    "Не хочу с тобой ссориться.",
+    "Я тебя очень люблю.",
+    "Прости меня."
+  ],
+  // Большая надпись, когда созвездие собрано.
+  ZAGOLOVOK: "Прости меня, пожалуйста",
+  // Если она нажала «Прощаю» — благодарность и сразу приглашение на свидание
+  // с кнопками «Пойду» / «Я подумаю».
+  POSLE_DA_ZAGOLOVOK: "Спасибо большое",
+  POSLE_DA: "Тогда вопрос: пойдёшь со мной на свидание 26-го?",
+  // Если она нажала «Мне нужно время» — приглашение всё равно звучит, но без кнопок.
+  POSLE_VREMYA: "Хорошо, я понимаю. Я подожду. А 26 декабря зову тебя на свидание — если захочешь.",
+  // Если она нажала «Пойду».
+  POSLE_POYDU_ZAGOLOVOK: "Ура! Ура! Ура!",
+  POSLE_POYDU: "❤ ❤ ❤",
+  // Если она нажала «Я подумаю».
+  POSLE_PODUMAYU: "Хорошо, подумай. Я буду ждать."
+};
+/* ================================================================== */
+</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(90% 55% at 50% 42%, rgba(78, 66, 170, .38) 0%, rgba(78, 66, 170, 0) 70%),
+      radial-gradient(70% 40% at 85% 90%, rgba(170, 50, 115, .20) 0%, rgba(170, 50, 115, 0) 70%),
+      radial-gradient(60% 35% at 10% 8%, rgba(40, 110, 190, .18) 0%, rgba(40, 110, 190, 0) 70%),
+      linear-gradient(180deg, #04061a 0%, #0a0f30 55%, #160a28 100%);
+    color: #eef2ff;
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  #nebo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .sloy {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    padding: calc(22px + env(safe-area-inset-top)) 24px calc(26px + env(safe-area-inset-bottom));
+    pointer-events: none; text-align: center;
+  }
+  .verh { animation: poyavlenie 1.6s ease both; }
+  #komu { font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: #9fb4ff; opacity: .85; }
+  h1 {
+    margin: 12px 0 0; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400;
+    font-size: clamp(19px, 5.6vw, 27px); line-height: 1.2; color: #dfe7ff;
+    text-shadow: 0 0 22px rgba(120, 150, 255, .55);
+    transition: opacity .3s, transform .3s;
+  }
+  h1.bolshoy {
+    font-size: clamp(30px, 9.2vw, 48px); color: #fff;
+    text-shadow: 0 0 28px rgba(255, 110, 165, .75), 0 2px 8px rgba(0, 0, 0, .5);
+  }
+
+  .niz { width: 100%; max-width: 440px; animation: poyavlenie 1.6s .6s ease both; }
+  #fraza {
+    min-height: 82px; display: flex; align-items: center; justify-content: center;
+    font-size: 19px; line-height: 1.4;
+    text-shadow: 0 0 18px rgba(140, 170, 255, .6), 0 1px 4px rgba(0, 0, 0, .6);
+    transition: opacity .3s, transform .3s;
+  }
+  #fraza.podskazka { font-size: 15px; color: #b9c8ff; animation: mertsanie 2.2s ease-in-out infinite; }
+  .smena { opacity: 0 !important; transform: translateY(8px); }
+  @keyframes mertsanie { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+  #tochki { display: flex; gap: 9px; justify-content: center; margin-top: 16px; }
+  #tochki i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .16); transition: background .4s, box-shadow .4s, transform .4s; }
+  #tochki i.on { background: #dbe6ff; box-shadow: 0 0 10px 2px rgba(150, 180, 255, .8); transform: scale(1.25); }
+
+  #knopki, #svidanie { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; pointer-events: auto; animation: poyavlenie .9s ease both; }
+  button { font: inherit; cursor: pointer; border-radius: 999px; transition: transform .12s; }
+  button:active { transform: scale(.96); }
+  #da, #poydu {
+    padding: 17px; border: 0; color: #fff; font-weight: 600; font-size: 18px;
+    background: linear-gradient(180deg, #ff77a4, #d61f5d);
+    box-shadow: 0 0 34px rgba(255, 80, 140, .55), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+  #fraza.serdtsa { font-size: 40px; letter-spacing: .12em; color: #ff6f9c; text-shadow: 0 0 22px rgba(255, 90, 150, .9); animation: stuk 1.1s infinite; }
+  @keyframes stuk { 0%, 40%, 100% { transform: scale(1); } 8% { transform: scale(1.18); } 28% { transform: scale(1.1); } }
+  #serdechki { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #serdechki span { position: absolute; bottom: -40px; color: #ff6f9c; text-shadow: 0 0 12px rgba(255, 90, 150, .8); animation: vzlyot linear forwards; }
+  @keyframes vzlyot {
+    0% { transform: translate(0, 0) rotate(0) scale(.6); opacity: 0; }
+    12% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { transform: translate(var(--snos), -112vh) rotate(var(--povorot)) scale(1.1); opacity: 0; }
+  }
+  #vremya, #podumayu {
+    padding: 13px; font-size: 15px; color: #c9d6ff;
+    background: rgba(255, 255, 255, .04); border: 1px solid rgba(190, 205, 255, .32);
+  }
+  @keyframes poyavlenie { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<canvas id="nebo"></canvas>
+<div id="serdechki"></div>
+
+<div class="sloy">
+  <div class="verh">
+    <div id="komu"></div>
+    <h1 id="zagolovok"></h1>
+  </div>
+  <div class="niz">
+    <div id="fraza"></div>
+    <div id="tochki"></div>
+    <div id="knopki" hidden>
+      <button id="da">Прощаю ❤</button>
+      <button id="vremya">Мне нужно время</button>
+    </div>
+    <div id="svidanie" hidden>
+      <button id="poydu">Пойду ❤</button>
+      <button id="podumayu">Я подумаю</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const holst = $("nebo"), k = holst.getContext("2d");
+  const komu = $("komu"), zag = $("zagolovok"), fraza = $("fraza"), tochki = $("tochki"), knopki = $("knopki");
+
+  /* Звёзды созвездия: сердце, обход от нижнего острия по кругу. Ось Y — вверх. */
+  const FIGURA = [
+    [0, -1], [-0.62, -0.38], [-0.98, 0.25], [-0.82, 0.78], [-0.42, 0.95],
+    [0, 0.55], [0.42, 0.95], [0.82, 0.78], [0.98, 0.25], [0.62, -0.38]
+  ];
+  const N = FIGURA.length;
+  const TAU = Math.PI * 2;
+
+  let W = 0, H = 0, cx = 0, cy = 0, R = 0, T = performance.now(), masshtab = 1;
+  const zazh = new Array(N).fill(null);      // когда зажжена звезда
+  const otrezok = new Array(N).fill(null);   // когда начала рисоваться линия от звезды i к следующей
+  let skolko = 0, finalT = null, daT = null, promahT = -1e9;
+  let sdvigX = 0, sdvigY = 0, celX = 0, celY = 0;
+  const iskry = [], padayushchie = [];
+  let sledPad = T + 2500;
+
+  /* ---------- надписи ---------- */
+  komu.textContent = NASTROYKI.IMYA ? NASTROYKI.IMYA + ", это тебе" : "Это тебе";
+  zag.textContent = NASTROYKI.VSTUPLENIE;
+  fraza.textContent = NASTROYKI.PODSKAZKA;
+  fraza.classList.add("podskazka");
+  for (let i = 0; i < N; i++) tochki.appendChild(document.createElement("i"));
+
+  function smena(el, tekst, posle) {
+    el.classList.add("smena");
+    setTimeout(() => { el.textContent = tekst; if (posle) posle(); el.classList.remove("smena"); }, 300);
+  }
+  function soobshit(tekst) {
+    const klyuch = NASTROYKI.BOT_KLYUCH, komu = NASTROYKI.BOT_KOMU;
+    if (!klyuch || !komu || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname)) return;
+    try {
+      fetch("https://api.telegram.org/bot" + klyuch + "/sendMessage", {
+        method: "POST", mode: "no-cors", keepalive: true,
+        body: new URLSearchParams({ chat_id: komu, text: tekst })
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  soobshit("Открыла страницу");
+  function drozh(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+  const plavno = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const smes = (a, b, t) => Math.round(a + (b - a) * t);
+
+  /* ---------- фоновые звёзды ---------- */
+  const CVETA = ["#dfe8ff", "#dfe8ff", "#dfe8ff", "#ffe0ea", "#fff3d2"];
+  const fon = [];
+  for (let i = 0; i < 180; i++) {
+    fon.push({
+      x: Math.random(), y: Math.random(), r: 0.4 + Math.random() * 1.2,
+      f: Math.random() * TAU, s: 0.5 + Math.random() * 1.6, g: 0.2 + Math.random() * 0.8,
+      c: CVETA[(Math.random() * CVETA.length) | 0]
+    });
+  }
+
+  function podgon() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    holst.width = Math.round(W * d); holst.height = Math.round(H * d);
+    k.setTransform(d, 0, 0, d, 0, 0);
+    cx = W / 2; cy = H * 0.43; R = Math.min(W * 0.36, H * 0.2);
+  }
+  addEventListener("resize", podgon); podgon();
+
+  function mesto(i) {
+    return { x: cx + FIGURA[i][0] * R * masshtab, y: cy - FIGURA[i][1] * R * masshtab };
+  }
+
+  /* ---------- частицы ---------- */
+  function vspyshka(x, y, n, sila) {
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * TAU, v = (40 + Math.random() * 170) * sila;
+      iskry.push({ x, y, vx: Math.cos(u) * v, vy: Math.sin(u) * v, t0: T, zhizn: 600 + Math.random() * 700, r: 0.8 + Math.random() * 1.6 });
+    }
+  }
+  function padayushchaya() {
+    const u = (140 + Math.random() * 25) * Math.PI / 180, v = 520 + Math.random() * 320;
+    padayushchie.push({
+      x: W * (0.25 + Math.random() * 0.95), y: -20 + Math.random() * H * 0.35,
+      vx: Math.cos(u) * v, vy: Math.sin(u) * v, t0: T, zhizn: 700 + Math.random() * 500
+    });
+  }
+
+  /* ---------- ход игры ---------- */
+  function zazhech(i) {
+    const t = performance.now();
+    zazh[i] = t; skolko = i + 1;
+    if (i > 0) otrezok[i - 1] = t;
+    const p = mesto(i);
+    vspyshka(p.x, p.y, 18, 1);
+    drozh(i === N - 1 ? 40 : 15);
+    smena(fraza, NASTROYKI.FRAZY[i] || "", () => fraza.classList.remove("podskazka"));
+    tochki.children[i].classList.add("on");
+    if (i === N - 1) { otrezok[N - 1] = t + 500; setTimeout(final, 1700); }
+  }
+
+  function final() {
+    finalT = performance.now();
+    soobshit("Зажгла все звёзды, видит «Прости меня, пожалуйста»");
+    smena(zag, NASTROYKI.ZAGOLOVOK, () => zag.classList.add("bolshoy"));
+    smena(fraza, "");
+    tochki.hidden = true; knopki.hidden = false;
+    drozh([30, 70, 30]);
+  }
+
+  $("da").addEventListener("click", () => {
+    daT = performance.now();
+    soobshit("Нажала «Прощаю» ❤");
+    knopki.hidden = true;
+    smena(zag, NASTROYKI.POSLE_DA_ZAGOLOVOK);
+    smena(fraza, NASTROYKI.POSLE_DA);
+    for (let i = 0; i < N; i++) { const p = mesto(i); vspyshka(p.x, p.y, 14, 1.3); }
+    for (let i = 0; i < 28; i++) setTimeout(padayushchaya, Math.random() * 5000);
+    drozh([30, 60, 30, 60, 90]);
+    setTimeout(() => { $("svidanie").hidden = false; }, 900);
+  });
+
+  /* ---------- приглашение на свидание ---------- */
+  function serdechki(skolkoIh) {
+    const sloy = $("serdechki");
+    for (let i = 0; i < skolkoIh; i++) {
+      const el = document.createElement("span");
+      el.textContent = "❤";
+      el.style.left = (Math.random() * 100) + "%";
+      el.style.fontSize = (14 + Math.random() * 26) + "px";
+      el.style.setProperty("--snos", (Math.random() * 120 - 60) + "px");
+      el.style.setProperty("--povorot", (Math.random() * 80 - 40) + "deg");
+      el.style.animationDuration = (3.5 + Math.random() * 3.5) + "s";
+      el.style.animationDelay = (Math.random() * 4.5) + "s";
+      el.addEventListener("animationend", () => el.remove());
+      sloy.appendChild(el);
+    }
+  }
+  function salyut() {
+    for (let i = 0; i < N; i++) { const p = mesto(i); vspyshka(p.x, p.y, 14, 1.3); }
+    for (let i = 0; i < 28; i++) setTimeout(padayushchaya, Math.random() * 5000);
+  }
+  $("poydu").addEventListener("click", () => {
+    $("svidanie").hidden = true;
+    soobshit("Нажала «Пойду» — на свидание согласна ❤");
+    smena(zag, NASTROYKI.POSLE_POYDU_ZAGOLOVOK);
+    smena(fraza, NASTROYKI.POSLE_POYDU, () => fraza.classList.add("serdtsa"));
+    salyut();
+    serdechki(46);
+    drozh([30, 60, 30, 60, 90]);
+  });
+  $("podumayu").addEventListener("click", () => {
+    $("podumayu").hidden = true;
+    soobshit("Нажала «Я подумаю» про свидание");
+    smena(fraza, NASTROYKI.POSLE_PODUMAYU);
+  });
+  $("vremya").addEventListener("click", () => {
+    $("vremya").hidden = true;
+    soobshit("Нажала «Мне нужно время»");
+    smena(fraza, NASTROYKI.POSLE_VREMYA);
+  });
+
+  holst.addEventListener("pointerdown", (e) => {
+    const x = e.clientX, y = e.clientY;
+    if (skolko < N) {
+      const p = mesto(skolko);
+      if (Math.hypot(x - p.x, y - p.y) < 48) { zazhech(skolko); return; }
+      promahT = performance.now();
+      vspyshka(x, y, 4, 0.4);
+    } else {
+      vspyshka(x, y, 8, 0.7);
+    }
+  });
+  addEventListener("pointermove", (e) => { celX = 0.5 - e.clientX / W; celY = 0.5 - e.clientY / H; });
+
+  /* ---------- рисование ---------- */
+  function luch(x, y, dlina, tolshina) {
+    k.beginPath();
+    k.moveTo(x - dlina, y); k.lineTo(x, y - tolshina); k.lineTo(x + dlina, y); k.lineTo(x, y + tolshina); k.closePath();
+    k.moveTo(x, y - dlina); k.lineTo(x - tolshina, y); k.lineTo(x, y + dlina); k.lineTo(x + tolshina, y); k.closePath();
+    k.fill();
+  }
+  function zvezda(x, y, r, a, rgb) {
+    const g = k.createRadialGradient(x, y, 0, x, y, r * 7);
+    g.addColorStop(0, "rgba(" + rgb + "," + (0.55 * a) + ")");
+    g.addColorStop(0.25, "rgba(" + rgb + "," + (0.18 * a) + ")");
+    g.addColorStop(1, "rgba(" + rgb + ",0)");
+    k.fillStyle = g; k.beginPath(); k.arc(x, y, r * 7, 0, TAU); k.fill();
+    k.fillStyle = "rgba(255,255,255," + (0.6 * a) + ")"; luch(x, y, r * 5, r * 0.45);
+    k.fillStyle = "rgba(255,255,255," + a + ")"; k.beginPath(); k.arc(x, y, r, 0, TAU); k.fill();
+  }
+
+  function kadr(t) {
+    const dt = Math.min(0.05, (t - T) / 1000); T = t;
+    const s = t / 1000;
+    sdvigX += (celX - sdvigX) * 0.05; sdvigY += (celY - sdvigY) * 0.05;
+
+    const roz = finalT === null ? 0 : plavno((t - finalT) / 1500);   // созвездие розовеет
+    const siy = daT === null ? 0 : plavno((t - daT) / 2000);         // небо сияет после прощения
+    const f = (s % 1.1) / 1.1;
+    const udar = Math.exp(-Math.pow((f - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((f - 0.30) / 0.06, 2));
+    masshtab = 1 + roz * (0.025 + 0.035 * siy) * udar;
+
+    k.clearRect(0, 0, W, H);
+
+    /* фон */
+    for (const z of fon) {
+      let x = (z.x * W + sdvigX * z.g * 26 + s * z.g * 1.5) % W; if (x < 0) x += W;
+      const y = z.y * H + sdvigY * z.g * 26;
+      k.globalAlpha = Math.min(1, (0.2 + 0.6 * (0.5 + 0.5 * Math.sin(s * z.s + z.f))) * (0.45 + 0.55 * z.g) * (1 + siy * 0.9));
+      k.fillStyle = z.c;
+      k.beginPath(); k.arc(x, y, z.r * (1 + siy * 0.35), 0, TAU); k.fill();
+    }
+    k.globalAlpha = 1;
+
+    /* падающие звёзды */
+    if (t > sledPad) { padayushchaya(); sledPad = t + 4000 + Math.random() * 6000; }
+    k.lineCap = "round";
+    for (let i = padayushchie.length - 1; i >= 0; i--) {
+      const p = padayushchie[i], vozrast = (t - p.t0) / p.zhizn;
+      if (vozrast >= 1) { padayushchie.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const a = Math.sin(vozrast * Math.PI), hx = p.x - p.vx * 0.14, hy = p.y - p.vy * 0.14;
+      const g = k.createLinearGradient(p.x, p.y, hx, hy);
+      g.addColorStop(0, "rgba(255,255,255," + a + ")"); g.addColorStop(1, "rgba(180,200,255,0)");
+      k.strokeStyle = g; k.lineWidth = 1.6;
+      k.beginPath(); k.moveTo(p.x, p.y); k.lineTo(hx, hy); k.stroke();
+    }
+
+    k.globalCompositeOperation = "lighter";
+
+    /* свечение внутри сердца */
+    if (roz > 0) {
+      const g = k.createRadialGradient(cx, cy + R * 0.1, 0, cx, cy, R * 1.25);
+      const a = roz * (0.30 + 0.16 * siy) + roz * udar * 0.07;
+      g.addColorStop(0, "rgba(255,110,165," + a + ")");
+      g.addColorStop(1, "rgba(255,70,140," + (a * 0.18) + ")");
+      k.fillStyle = g; k.beginPath();
+      for (let i = 0; i < N; i++) { const p = mesto(i); if (i) k.lineTo(p.x, p.y); else k.moveTo(p.x, p.y); }
+      k.closePath(); k.fill();
+    }
+
+    /* линии созвездия */
+    const cvet = smes(190, 255, roz) + "," + smes(215, 165, roz) + "," + smes(255, 200, roz);
+    k.lineWidth = 1.5 + roz * 0.7;
+    k.strokeStyle = "rgba(" + cvet + ",0.9)";
+    k.shadowColor = "rgba(" + cvet + ",1)"; k.shadowBlur = 10 + roz * 9;
+    for (let i = 0; i < N; i++) {
+      if (otrezok[i] === null || t < otrezok[i]) continue;
+      const q = plavno((t - otrezok[i]) / 600), a = mesto(i), b = mesto((i + 1) % N);
+      k.beginPath(); k.moveTo(a.x, a.y); k.lineTo(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q); k.stroke();
+    }
+    k.shadowBlur = 0;
+
+    /* зажжённые звёзды */
+    for (let i = 0; i < N; i++) {
+      if (zazh[i] === null) continue;
+      const p = mesto(i), vozrast = (t - zazh[i]) / 1000;
+      const r = 2.6 * (1 + 1.7 * Math.exp(-vozrast * 4)) * (1 + 0.3 * udar * roz);
+      zvezda(p.x, p.y, r, 0.85 + 0.15 * Math.sin(s * 2 + i), cvet);
+    }
+
+    /* следующая звезда — мигает и зовёт */
+    if (skolko < N) {
+      const p = mesto(skolko), usil = Math.exp(-(t - promahT) / 500);
+      for (let j = 0; j < 2; j++) {
+        const q = ((s / 1.4) + j * 0.5) % 1;
+        k.strokeStyle = "rgba(255,214,150," + ((1 - q) * (0.75 + usil * 0.25)) + ")";
+        k.lineWidth = 1.4 + usil * 2;
+        k.beginPath(); k.arc(p.x, p.y, 7 + q * (30 + usil * 18), 0, TAU); k.stroke();
+      }
+      zvezda(p.x, p.y, 2.3 + usil * 1.5, 0.75 + 0.25 * Math.sin(s * 5), "255,214,150");
+    }
+
+    /* искры */
+    for (let i = iskry.length - 1; i >= 0; i--) {
+      const p = iskry[i], vozrast = (t - p.t0) / p.zhizn;
+      if (vozrast >= 1) { iskry.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy = p.vy * 0.96 + 30 * dt;
+      k.fillStyle = "rgba(" + cvet + "," + (1 - vozrast) + ")";
+      k.beginPath(); k.arc(p.x, p.y, p.r * (1 - vozrast * 0.5), 0, TAU); k.fill();
+    }
+
+    k.globalCompositeOperation = "source-over";
+    requestAnimationFrame(kadr);
+  }
+  requestAnimationFrame(kadr);
+})();
+</script>
+</body>
+</html>
